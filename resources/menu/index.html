@@ -1,9 +1,62 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><link rel="stylesheet" href="{{_res_path}}menu/index.css"></head>
-<body><div class="page">
-<header class="hero"><img class="portrait" src="{{_res_path}}menu/sigewinne.webp" alt=""><div class="heroText"><div class="eyebrow">SIGEWINNE · MENU</div><h1>{{title}}</h1><p>{{caption || "选择分类，继续查看指令"}}</p><div class="entry">{{command}}</div></div><span class="spark">✦</span></header>
-<main class="main"><div class="crumb">{{if parent}}<span>{{parent.title}}</span><b>›</b>{{/if}}<strong>{{title}}</strong><span class="count">{{if children && children.length}} {{children.length}} 个分类 {{else}}指令说明{{/if}}</span></div>
-{{if children && children.length}}<section class="cards">{{each children item}}<article class="card"><div class="icon">{{item.icon || "✦"}}</div><div class="copy"><h2>{{item.title}}</h2><div class="command">#插件菜单 {{item.id}}</div><p>{{item.caption || "继续查看本分类"}}</p></div><span class="arrow">›</span></article>{{/each}}</section>{{/if}}
-{{if rows && rows.length}}<section class="rows">{{each rows row}}<article class="row"><i>✦</i><div><strong>{{row[0]}}</strong><p>{{row[1]}}</p></div></article>{{/each}}</section>{{/if}}
-<footer><span>{{if parent}}返回上级 <b>{{parent.command}}</b>{{else}}分类导航 · 指令可直接发送{{/if}}</span><span>首页 <b>#插件菜单</b></span></footer></main>
-<div class="credit"><span>希格雯 · 轻量帮助菜单</span><span>{{if role === "master"}}主人{{else}}手机阅读版{{/if}}</span></div></div></body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="{{_res_path}}menu/index.css">
+</head>
+<body>
+  <div id="container">
+    <header class="hero">
+      <img class="portrait" src="{{_res_path}}menu/sigewinne.webp" alt="">
+      <div class="hero-text">
+        <div class="eyebrow">SIGEWINNE <span>✦</span> MENU</div>
+        <h1>{{title}}</h1>
+        <p>{{caption}}</p>
+        <b class="entry">{{command}}</b>
+      </div>
+    </header>
+    <main>
+      <div class="crumb">
+        {{if parent}}<span>{{parent.title}}　›</span>{{/if}}
+        <strong>{{title}}</strong>
+        <span class="count">{{if total > 1}}第 {{number}} / {{total}} 页　{{/if}}共 {{count}} 项</span>
+      </div>
+      {{each children item}}
+        <article class="card">
+          <div class="icon">{{item.icon}}</div>
+          <div class="copy">
+            <h2>{{item.title}}</h2>
+            <b class="command">#插件菜单 {{item.id}}</b>
+            <p>{{item.caption}}</p>
+          </div>
+          <span class="arrow">›</span>
+        </article>
+      {{/each}}
+      {{each rows row}}
+        <article class="row">
+          <i>✦</i>
+          <div class="copy">
+            {{if row[0]}}<b class="command">{{row[0]}}</b>{{/if}}
+            <p>{{row[1]}}</p>
+          </div>
+        </article>
+      {{/each}}
+      {{if prev || next}}
+        <nav>
+          {{if prev}}<div>上一页 <b>{{prev}}</b></div>{{/if}}
+          {{if next}}<div>下一页 <b>{{next}}</b></div>{{/if}}
+        </nav>
+      {{/if}}
+      <footer>
+        {{if parent && parent.command !== '#插件菜单'}}
+          <span>上级 <b>{{parent.command}}</b></span>
+        {{else}}
+          <span>{{if parent}}发送指令即可使用{{else}}输入编号或分类名查看{{/if}}</span>
+        {{/if}}
+        <span>首页 <b>#插件菜单</b></span>
+      </footer>
+    </main>
+    <div class="credit"><span>希格雯 · 插件菜单</span><span>{{if role === "master"}}主人视图{{else}}手机阅读版{{/if}}</span></div>
+  </div>
+</body>
+</html>
