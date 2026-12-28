@@ -1,5 +1,5 @@
 import plugin from '../../../lib/plugins/plugin.js'
-import { buildMenuPage, menuReg, menuText } from '../model/navigation.js'
+import { activeRule, resolveMenu, menuText } from '../model/navigation.js'
 
 export class MenuPlugin extends plugin {
   constructor () {
@@ -8,21 +8,22 @@ export class MenuPlugin extends plugin {
       dsc: '手机友好的分类帮助与插件导航',
       event: 'message',
       priority: 35,
-      rule: [{ reg: menuReg, fnc: 'showMenu' }]
+      rule: [{ get reg () { return activeRule() }, fnc: 'showMenu' }]
     })
   }
 
   async showMenu (e = this.e) {
-    const match = menuReg.exec(String(e?.msg || ''))
+    const match = activeRule().exec(String(e?.msg || ''))
     if (!match) return false
-    let page
+    let result
     try {
-      page = buildMenuPage(match[1], e)
+      result = resolveMenu(match[1], e)
     } catch (error) {
       globalThis.logger?.error?.('[多级插件菜单] 配置读取失败，' + error.message)
       return e.reply('菜单配置暂时不可用，请联系机器人主人检查配置。')
     }
-    if (!page) return e.reply('没有可查看的分类或页码，请发送 #插件菜单 查看功能总览。')
+    const { page, error } = result
+    if (!page) return error ? e.reply(error) : false
 
     let image
     try {
@@ -30,6 +31,19 @@ export class MenuPlugin extends plugin {
       if (render) image = await render('menu-plugin', 'menu/index', page, { retType: 'base64', scale: 1 })
     } catch (error) {
       globalThis.logger?.warn?.('[多级插件菜单] 图片渲染失败，改用文字菜单，' + error.message)
+    }
+    if (page.buttons.length && typeof segment !== 'undefined' && typeof segment.button === 'function') {
+      try {
+        const rows = []
+        for (let i = 0; i < page.buttons.length; i += page.buttonColumns) rows.push(page.buttons.slice(i, i + page.buttonColumns))
+        const buttons = segment.button(...rows)
+        if (buttons) {
+          const sent = await e.reply([image || menuText(page), buttons])
+          if (sent !== false && sent != null) return sent
+        }
+      } catch (error) {
+        globalThis.logger?.warn?.('[多级插件菜单] 导航按钮不可用，' + error.name)
+      }
     }
     if (image) {
       try {

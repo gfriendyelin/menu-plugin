@@ -1,26 +1,44 @@
 // 顶级编号与已有快捷指令保持一致。工具的 3-1 留给插件自带的帮助。
 export const categories = [
-  { id: '1', key: '原神', title: '原神与攻略图鉴', icon: '✦' },
-  { id: '2', key: '游戏', title: '其他游戏', icon: '⌂' },
-  { id: '3', key: '工具', title: '群聊与工具', icon: '☼' },
-  { id: '4', key: '管理', title: '机器人管理', icon: '⚙', auth: 'master' }
-]
+  { id: '1', key: '原神', title: '原神与攻略图鉴', icon: 'flower' },
+  { id: '2', key: '游戏', title: '其他游戏', icon: 'sword' },
+  { id: '3', key: '工具', title: '群聊与工具', icon: 'compass' },
+  { id: '4', key: '管理', title: '机器人管理', icon: 'gear' }
+].map(c => ({ ...c, aliases: '', caption: '', order: Number(c.id) * 10, enabled: true, scope: c.id === '4' ? 'master' : 'all' }))
+
+export const themes = { 希格雯: 'sigewinne', 可莉: 'klee' }
+export const icons = { user: '账号', calendar: '日历', flower: '花朵', sword: '双剑', star: '星星', gift: '礼物', compass: '指南针', gear: '设置' }
+export const access = { all: '所有人', admin: '群管理及主人', master: '仅主人' }
+export const originalHelp = '#原神帮助 / #原神菜单'
 
 const help = (category, order, name, command) =>
-  ({ category, order, name, command, enabled: true, masterOnly: category === '4' })
+  ({ category, order, name, command, enabled: true, scope: category === '4' ? 'master' : 'all' })
 
 const guide = (category, order, key, name, caption, lines) => ({
   category, order, key, name, caption, path: '',
   commands: lines.join('\n'),
   enabled: true,
-  masterOnly: category === '4'
+  scope: category === '4' ? 'master' : 'all'
 })
 
 // 锅巴与未安装锅巴的云崽使用同一套默认数据。
 export const defaults = {
-  pageSize: 8,
+  enabled: true, primary: '#插件菜单', triggers: '', scope: 'all', legacy: true,
+  brand: '插件菜单', title: '功能总览', subtitle: '指令手册',
+  intro: '在指令后直接加分类编号或名称', footer: '插件菜单', showExample: true,
+  menuTheme: 'sigewinne', section: '功能分类', example: '',
+  columns: 2, quickColumns: 2, density: 'normal', showIds: true, showRole: true, showPath: true,
+  showQuick: true, showRelated: true, related: [], statusMode: 'off',
+  searchEnabled: true, searchWord: '搜索', showSearchHint: true,
+  paginate: true, homeSize: 8, pageSize: 8, showButtons: true, buttonColumns: 3,
+  showPage: true, showParent: true, showHome: true,
+  categories,
+  quick: [
+    { type: 'help', target: '原神插件', label: '', order: 10, enabled: true, scope: 'all' },
+    { type: 'menu', target: '工具', label: '', order: 20, enabled: true, scope: 'all' }
+  ],
   help: [
-    help('1', 10, '原神插件', '#原神插件帮助 / #genshin菜单'),
+    help('1', 10, '原神插件', originalHelp),
     help('1', 20, 'Atlas 图鉴', '#图鉴帮助'),
     help('1', 30, '摩拉插件', '#摩拉帮助'),
     help('1', 40, '梁氏计算', '#梁氏帮助'),
@@ -92,3 +110,7 @@ export const defaults = {
     ])
   ]
 }
+
+// 内置标识只用来跟踪恢复和引用，不是显示顺序。新增默认项只在末尾追加。
+defaults.help.forEach((item, i) => Object.assign(item, { uid: `h${i + 1}`, folder: '' }))
+defaults.guides.forEach((item, i) => Object.assign(item, { uid: `g${i + 1}`, folder: '', aliases: '', icon: '' }))

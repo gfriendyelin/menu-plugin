@@ -1,9 +1,9 @@
 {
   "name": "menu-plugin",
-  "version": "1.1.0",
+  "version": "2.1.0",
   "type": "module",
   "description": "支持锅巴配置的多级手机帮助菜单",
   "scripts": {
-    "test": "node --test test/menu.test.js"
+    "test": "node --test test/*.test.js"
   }
 }

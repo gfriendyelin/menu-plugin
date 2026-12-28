@@ -1,178 +1,174 @@
-import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
+import { randomUUID } from 'node:crypto'
 import { categories, defaults } from './menuTree.js'
+import { prepareConfig, integer } from './prepare.js'
+export { prepareConfig } from './prepare.js'
+export { categoryNames, entries, normalize } from './paths.js'
 
 const menuFile = fileURLToPath(new URL('../config/menu.json', import.meta.url))
-export const normalize = text => text.trim().replace(/\s+/g, ' ').toLowerCase()
+const backup = (file, n) => file + '.before-reset' + (n === 1 ? '' : '.' + n)
 
-function field (value, label, max, optional = false) {
-  if (optional && value == null) return ''
-  if (typeof value !== 'string' || (!optional && !value.trim())) throw new Error(label + '不能为空')
-  if (/[\r\n]/.test(value.trim()) || value.trim().length > max) {
-    throw new Error(label + '请填写一行，最多 ' + max + ' 个字符')
-  }
-  return value.trim()
+function decode (text) {
+  const data = JSON.parse(text.replace(/^\uFEFF/, ''))
+  if (data.version != null && ![1, 2, 3].includes(data.version)) throw new Error('无法识别的菜单配置版本')
+  const revision = integer(data.revision ?? 0, '配置版本', 0, Number.MAX_SAFE_INTEGER - 1)
+  const next = integer(data.nextId ?? 5, '分类流水号', 5, 10000)
+  return { ...prepareConfig(data, data.categories ?? categories, next), revision, text }
 }
 
-function integer (value, label, min, max) {
-  if (typeof value === 'string' && /^\d+$/.test(value)) value = Number(value)
-  if (!Number.isInteger(value) || value < min || value > max) {
-    throw new Error(label + '应为 ' + min + ' 到 ' + max + ' 之间的整数')
-  }
-  return value
-}
-
-function flag (value, fallback, label) {
-  if (value === undefined) return fallback
-  if (typeof value !== 'boolean') throw new Error(label + '必须是开关值')
-  return value
-}
-
-function pageName (value, label) {
-  const name = field(value, label, 16)
-  if (/[/／]|^\d+(?:-\d+)*$|(?:^|\s)第\s*\d+\s*页$/.test(name)) {
-    throw new Error(label + '不能包含斜杠，也不能与编号或页码冲突')
-  }
-  return name
-}
-
-function readLines (text, label) {
-  const rows = []
-  for (const [index, line] of text.split(/\r?\n/).entries()) {
-    if (!line.trim()) continue
-    const at = line.search(/[|｜]/)
-    const location = label + '第 ' + (index + 1) + ' 行'
-    const command = at < 0 ? '' : field(line.slice(0, at), location + '的指令', 72)
-    const description = line.slice(at + 1).trim()
-    if (!description) throw new Error(location + '的说明不能为空')
-    // 长段落按句子优先换卡，连续文字按字符切分，保证手机截图可读。
-    const chars = Array.from(description)
-    for (let start = 0; start < chars.length;) {
-      let end = Math.min(start + 90, chars.length)
-      if (end < chars.length) {
-        for (let i = end; i > start + 45; i--) {
-          if (/[。！？；.!?]/.test(chars[i - 1])) { end = i; break }
-        }
-      }
-      rows.push([start === 0 ? command : '', chars.slice(start, end).join('')])
-      start = end
-    }
-  }
-  return rows
-}
-
-function entry (item, i, guide) {
-  const label = (guide ? '功能清单' : '帮助入口') + '第 ' + (i + 1) + ' 项'
-  const category = String(item?.category ?? '')
-  if (!categories.some(c => c.id === category)) throw new Error(label + '请选择所属分类')
-  const common = {
-    category,
-    name: field(item.name, label + '的名称', 16),
-    order: integer(item.order ?? 100, label + '的排序', 0, 9999),
-    enabled: flag(item.enabled, true, label + '的启用状态'),
-    masterOnly: category === '4' || flag(item.masterOnly, false, label + '的可见范围')
-  }
-  if (!guide) return { ...common, command: field(item.command, label + '的帮助指令', 72) }
-  pageName(common.name, label + '的插件名')
-  const path = field(item.path, label + '的分组路径', 96, true)
-  const key = field(item.key, label + '的简称', 16, true)
-  if (item.commands != null && typeof item.commands !== 'string') throw new Error(label + '的详细说明须为文字')
-  return {
-    ...common,
-    path: path ? path.split(/[/／]/).map(part => pageName(part, label + '的分组名')).join('/') : '',
-    key: key && pageName(key, label + '的简称'),
-    caption: field(item.caption, label + '的简介', 42, true),
-    commands: (item.commands || '').trim()
-  }
-}
-
-// 先按名称合并相同路径，再检查同级简称。父节点可以晚于子节点填写。
-function assemble (guides) {
-  const roots = new Map(categories.map(c => [c.id, new Map()]))
-  for (const [i, guide] of guides.entries()) {
-    const label = '功能清单第 ' + (i + 1) + ' 项'
-    let siblings = roots.get(guide.category)
-    let node
-    const parts = guide.path ? [guide.name, ...guide.path.split('/')] : [guide.name]
-    for (const title of parts) {
-      const key = normalize(title)
-      if (!siblings.has(key)) siblings.set(key, { title, children: new Map(), order: guide.order, rows: [] })
-      node = siblings.get(key)
-      node.order = Math.min(node.order, guide.order)
-      siblings = node.children
-    }
-    if (node.entry) throw new Error(label + '的路径重复，请编辑已有页面或填写其他分组路径')
-    node.entry = guide
-    node.rows = readLines(guide.commands, label)
-  }
-
-  function check (siblings, names = new Set()) {
-    for (const node of siblings.values()) {
-      const { entry, title, rows, children } = node
-      if (entry) node.order = entry.order
-      if (!rows.length && !children.size) throw new Error('请为“' + title + '”填写详细说明或添加子分组')
-      for (const name of new Set([normalize(title), normalize(entry?.key || title)])) {
-        if (names.has(name)) throw new Error('“' + title + '”的名称或简称与同级菜单重复')
-        names.add(name)
-      }
-      check(children)
-    }
-  }
-  for (const [id, siblings] of roots) check(siblings, id === '3' ? new Set(['插件', '插件帮助']) : undefined)
-  return roots
-}
-
-export function prepareConfig (data) {
-  if (!data || !Array.isArray(data.help) || !Array.isArray(data.guides)) {
-    throw new Error('菜单配置需要帮助入口和功能清单两个列表')
-  }
-  const config = {
-    pageSize: integer(data.pageSize, '每页条数', 4, 8),
-    help: data.help.map((item, i) => entry(item, i, false)),
-    guides: data.guides.map((item, i) => entry(item, i, true))
-  }
-  const helpNames = new Set()
-  for (const item of config.help) {
-    if (!item.enabled) continue
-    const name = normalize(item.name)
-    if (helpNames.has(name)) {
-      throw new Error('“' + item.name + '”的帮助入口重复，多个指令可用 / 分隔')
-    }
-    helpNames.add(name)
-  }
-  for (const guide of config.guides) {
-    if (guide.enabled && helpNames.has(normalize(guide.name))) {
-      throw new Error('“' + guide.name + '”已有帮助入口，请只启用一种展示方式')
-    }
-  }
-  return { config, groups: assemble(config.guides) }
-}
-
-// 首次保存才创建文件。每次查看都读取设置，锅巴和手动编辑都能立即生效。
-export function loadConfig (file = menuFile) {
+// 表单、恢复与写入一律严格读取，不用热缓存去覆盖已损坏的文件。
+export function readState (file = menuFile) {
   let text
+  try { text = readFileSync(file, 'utf8') } catch (err) {
+    if (err.code === 'ENOENT') return { ...prepareConfig(defaults), revision: 0 }
+    throw err
+  }
+  return decode(text)
+}
+
+export const loadConfig = (file = menuFile) => readState(file).config
+export function formData (file = menuFile) {
+  const { config, revision } = readState(file)
+  return { ...config, revision: String(revision), reset: 'none' }
+}
+
+let active, stamp, lastError
+export let generation = 0
+function signature () {
+  const s = statSync(menuFile, { throwIfNoEntry: false, bigint: true })
+  return s ? `${s.ino}:${s.ctimeNs}:${s.size}` : 'default'
+}
+export function activeState () {
+  const mark = signature()
+  if (active && mark === stamp) return active
   try {
-    text = readFileSync(file, 'utf8')
+    const state = readState()
+    if (active && active.text !== state.text) generation++
+    active = state
+    stamp = mark
+    lastError = null
+  } catch (err) {
+    if (!active?.text) throw err
+    if (lastError !== mark) globalThis.logger?.warn?.('[多级插件菜单] 配置异常，继续使用上次有效菜单。请修复配置后再保存。')
+    lastError = stamp = mark
+  }
+  return active
+}
+
+function atomicWrite (file, text) {
+  const temp = `${file}.${randomUUID()}.tmp`
+  try {
+    writeFileSync(temp, text, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+    renameSync(temp, file)
   } catch (error) {
-    if (error.code === 'ENOENT') return structuredClone(defaults)
+    if (error.code !== 'EEXIST') { try { unlinkSync(temp) } catch {} }
     throw error
   }
-  return JSON.parse(text.replace(/^\uFEFF/, ''))
+}
+
+const homeFields = ['menuTheme', 'title', 'subtitle', 'brand', 'intro', 'footer', 'section', 'example', 'showExample',
+  'columns', 'quickColumns', 'density', 'showIds', 'showRole', 'showQuick', 'quick', 'showSearchHint']
+
+function replaceOne (list, row, key) {
+  const i = list.findIndex(r => r[key] === row[key])
+  if (i < 0) list.push(row)
+  else list[i] = row
+}
+
+// 单分类恢复只动本类。已被移到其他分类的内置项保留原位置；单项恢复才将它移回。
+function restore (config, id, warnings) {
+  if (id === 'all') return structuredClone(defaults)
+  const result = structuredClone(config)
+  if (id === 'home') {
+    for (const field of homeFields) result[field] = structuredClone(defaults[field])
+    return result
+  }
+  const line = /^line:(g\d+):([1-9]\d*)$/.exec(id)
+  if (line) {
+    const template = defaults.guides.find(g => g.uid === line[1])?.commands.split('\n')
+    const index = Number(line[2]) - 1
+    const guide = result.guides.find(g => g.uid === line[1])
+    if (!template?.[index] || !guide) throw new Error('该页或指令不存在，请先恢复内置功能页')
+    const key = s => s.split(/[|｜]/, 1)[0].trim()
+    const lines = guide.commands ? guide.commands.split(/\r?\n/) : []
+    const matches = lines.map((s, i) => key(s) === key(template[index]) ? i : -1).filter(i => i >= 0)
+    if (matches.length > 1) throw new Error('该指令有多条同名说明，请先在清单中区分')
+    if (matches.length) lines[matches[0]] = template[index]
+    else {
+      const later = new Set(template.slice(index + 1).map(key))
+      const start = lines.findIndex(s => later.has(key(s)))
+      lines.splice(start < 0 ? lines.length : start, 0, template[index])
+    }
+    guide.commands = lines.join('\n')
+    return result
+  }
+  const one = /^(guide|help):([gh]\d+)$/.exec(id)
+  if (one) {
+    const key = one[1] === 'guide' ? 'guides' : 'help'
+    const row = defaults[key].find(r => r.uid === one[2])
+    if (!row) throw new Error('请选择有效的内置条目')
+    if (!config.categories.some(c => c.id === row.category)) throw new Error('请先恢复内置条目所属的分类')
+    replaceOne(result[key], row, 'uid')
+    return result
+  }
+  const base = categories.find(c => c.id === id)
+  if (!base) throw new Error('请选择需要恢复的内置分类')
+  replaceOne(result.categories, base, 'id')
+  for (const key of ['help', 'guides']) {
+    const rows = defaults[key].filter(r => r.category === id)
+    result[key] = result[key].filter(r => r.category !== id || rows.some(d => d.uid === r.uid))
+    for (const row of rows) {
+      const moved = result[key].some(r => r.category !== id && (r.uid === row.uid || (key === 'help' && r.name === row.name)))
+      if (moved) warnings.push(`保留“${row.name}”在其他分类中的位置`)
+      else replaceOne(result[key], row, 'uid')
+    }
+  }
+  return result
+}
+
+function rotate (file, previous) {
+  for (const n of [2, 1]) {
+    let text
+    try { text = readFileSync(backup(file, n), 'utf8') } catch (err) {
+      if (err.code === 'ENOENT') continue
+      throw err
+    }
+    atomicWrite(backup(file, n + 1), text)
+  }
+  atomicWrite(backup(file, 1), previous)
 }
 
 export function saveConfig (changes, file = menuFile) {
-  if (!changes || !['pageSize', 'help', 'guides'].some(key => Object.hasOwn(changes, key))) {
-    throw new Error('未收到菜单配置')
+  if (!changes || ![...Object.keys(defaults), 'reset'].some(k => Object.hasOwn(changes, k))) throw new Error('未收到菜单配置')
+  const old = readState(file)
+  if (changes.revision != null && String(changes.revision) !== String(old.revision)) throw new Error('配置已更新，请刷新锅巴后再编辑')
+  const reset = changes.reset && changes.reset !== 'none' ? String(changes.reset) : ''
+  const undo = /^backup:([123])$/.exec(reset)
+  let state
+  const messages = []
+  if (undo) {
+    try { state = decode(readFileSync(backup(file, Number(undo[1])), 'utf8')) } catch { throw new Error('所选备份不存在或已损坏，未修改菜单') }
+  } else {
+    const data = reset ? restore(old.config, reset, messages) : { ...old.config, ...changes }
+    state = reset === 'all' ? prepareConfig(data) : prepareConfig(data, reset ? data.categories : old.config.categories, old.nextId, old)
   }
-  const { config } = prepareConfig({ ...loadConfig(file), ...changes })
+  const { config, nextId, nextUid, addresses, warnings } = state
+  messages.push(...warnings)
+  // 值未变不升版本，也不挤掉可撤销的快照；不要把原文件的 JSON 排版视为改变。
+  if (isDeepStrictEqual(config, old.config) && isDeepStrictEqual(addresses, old.addresses)) return { changed: false, warnings: messages }
+  const text = JSON.stringify({ ...config, version: 3, revision: old.revision + 1, nextId, nextUid, addresses }, null, 2) + '\n'
+  const verified = decode(text)
+  if (!isDeepStrictEqual(config, verified.config) || !isDeepStrictEqual(addresses, verified.addresses)) throw new Error('菜单未能完整回读，未覆盖配置')
   mkdirSync(dirname(file), { recursive: true })
-  const temp = file + '.' + process.pid + '.tmp'
-  try {
-    writeFileSync(temp, JSON.stringify(config, null, 2) + '\n', 'utf8')
-    renameSync(temp, file)
-  } catch (error) {
-    try { unlinkSync(temp) } catch {}
-    throw error
+  if (reset && old.text) rotate(file, old.text)
+  atomicWrite(file, text)
+  if (file === menuFile) {
+    active = verified
+    stamp = signature()
+    generation++
   }
+  return { changed: true, warnings: messages }
 }

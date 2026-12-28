@@ -1,3 +1,4 @@
 /config/menu.json
 /config/menu.json.*.tmp
+/config/menu.json.before-reset*
 /node_modules/

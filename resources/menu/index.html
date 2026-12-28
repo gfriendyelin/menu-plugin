@@ -5,58 +5,102 @@
   <link rel="stylesheet" href="{{_res_path}}menu/index.css">
 </head>
 <body>
-  <div id="container">
-    <header class="hero">
-      <img class="portrait" src="{{_res_path}}menu/sigewinne.webp" alt="">
-      <div class="hero-text">
-        <div class="eyebrow">SIGEWINNE <span>✦</span> MENU</div>
-        <h1>{{title}}</h1>
-        <p>{{caption}}</p>
-        <b class="entry">{{command}}</b>
-      </div>
-    </header>
-    <main>
-      <div class="crumb">
-        {{if parent}}<span>{{parent.title}}　›</span>{{/if}}
-        <strong>{{title}}</strong>
-        <span class="count">{{if total > 1}}第 {{number}} / {{total}} 页　{{/if}}共 {{count}} 项</span>
-      </div>
-      {{each children item}}
-        <article class="card">
-          <div class="icon">{{item.icon}}</div>
-          <div class="copy">
-            <h2>{{item.title}}</h2>
-            <b class="command">#插件菜单 {{item.id}}</b>
-            <p>{{item.caption}}</p>
-          </div>
-          <span class="arrow">›</span>
-        </article>
-      {{/each}}
-      {{each rows row}}
-        <article class="row">
-          <i>✦</i>
-          <div class="copy">
-            {{if row[0]}}<b class="command">{{row[0]}}</b>{{/if}}
-            <p>{{row[1]}}</p>
-          </div>
-        </article>
-      {{/each}}
-      {{if prev || next}}
-        <nav>
-          {{if prev}}<div>上一页 <b>{{prev}}</b></div>{{/if}}
-          {{if next}}<div>下一页 <b>{{next}}</b></div>{{/if}}
-        </nav>
+<div id="container" class="{{theme}} {{if home}}home{{else}}detail{{/if}} density-{{layout.density}} columns-{{layout.columns}} {{if !layout.showIds}}no-ids{{/if}}">
+  <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <symbol id="shine" viewBox="0 0 32 32"><path d="M16 0Q17 14 32 16Q18 17 16 32Q15 18 0 16Q14 15 16 0Z"/></symbol>
+      <symbol id="user" viewBox="0 0 48 48"><circle cx="22" cy="15" r="9"/><path d="M5 40c1-9 7-14 17-14 5 0 8 1 10 3M37 23v16M29 31h16"/></symbol>
+      <symbol id="calendar" viewBox="0 0 48 48"><rect x="5" y="9" width="38" height="33" rx="7"/><path d="M15 4v10m18-10v10M6 20h36m-26 9 6 6 10-10"/></symbol>
+      <symbol id="flower" viewBox="0 0 48 48"><path d="M24 37C9 31 15 13 24 4c10 10 14 27 0 33Z"/><path d="M15 20 4 14c-1 15 6 25 20 26 14-1 21-11 20-26l-11 6M24 26v17"/></symbol>
+      <symbol id="sword" viewBox="0 0 48 48"><path d="M13 30 37 6 43 5 42 12 19 36M10 26l13 13M7 41l9-9M5 38l6 6M20 14l-8-8-7-1 1 7 8 8M29 34l5-5M26 39l13-13M32 32l9 9M37 43l6-6"/></symbol>
+      <symbol id="star" viewBox="0 0 48 48"><path d="m23 5 6 13 14 2-10 10 2 14-12-7-13 7 3-14L3 20l14-2Zm16-2v10m-5-5h10"/></symbol>
+      <symbol id="gift" viewBox="0 0 48 48"><path d="M8 22v19h32V22M24 15v26M23 15C-4 14 16-9 23 15Zm2 0c27-1 7-24 0 0Z"/><rect x="4" y="15" width="40" height="9" rx="2"/></symbol>
+      <symbol id="compass" viewBox="0 0 48 48"><circle cx="24" cy="24" r="19"/><path d="m33 15-6 12-12 6 6-12Z"/><circle cx="24" cy="24" r="1"/></symbol>
+      <symbol id="gear" viewBox="0 0 48 48"><path d="m19 5 1-2h8l2 6 5 3 6-1 4 7-4 5v4l4 5-4 7-7-1-4 2-2 5h-8l-2-5-5-3-6 1-4-7 4-5v-4l-4-5 4-7 6 1 5-3Z"/><circle cx="24" cy="24" r="8"/></symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M8 4l8 8-8 8"/></symbol>
+    </defs>
+  </svg>
+  <header>
+    <div class="halo"></div><div class="halo outer"></div>
+    <div class="blush"></div>
+    <img class="portrait" src="{{_res_path}}menu/{{theme}}.webp" alt="">
+    <div class="sparkles">
+      <svg><use href="#shine"/></svg><svg><use href="#shine"/></svg><svg><use href="#shine"/></svg>
+    </div>
+    <div class="heading">
+      {{if brand || subtitle}}
+      <div class="eyebrow"><svg><use href="#shine"/></svg>{{if brand}}<span>{{brand}}</span>{{/if}}{{if brand && subtitle}}<i></i>{{/if}}{{if subtitle}}<span>{{subtitle}}</span>{{/if}}</div>
       {{/if}}
-      <footer>
-        {{if parent && parent.command !== '#插件菜单'}}
-          <span>上级 <b>{{parent.command}}</b></span>
-        {{else}}
-          <span>{{if parent}}发送指令即可使用{{else}}输入编号或分类名查看{{/if}}</span>
-        {{/if}}
-        <span>首页 <b>#插件菜单</b></span>
-      </footer>
-    </main>
-    <div class="credit"><span>希格雯 · 插件菜单</span><span>{{if role === "master"}}主人视图{{else}}手机阅读版{{/if}}</span></div>
-  </div>
+      <h1 class="{{if title.length > 5}}long{{/if}}">{{title}}</h1>
+      {{if home}}
+      {{if caption}}<p class="intro">{{caption}}</p>{{/if}}
+      {{if example}}<div class="sample"><b>{{example.command}}</b><svg class="line"><use href="#arrow"/></svg>{{example.title}}</div>{{/if}}
+      {{else}}
+      {{if crumb || pageLabel}}<div class="crumb">
+        {{if crumb}}<span class="crumb-path">{{crumb}}</span>{{/if}}
+        {{if pageLabel}}<span class="page-label">{{pageLabel}}</span>{{/if}}
+      </div>{{/if}}
+      {{/if}}
+    </div>
+    <svg class="swell" viewBox="0 0 1040 79" preserveAspectRatio="none">
+      <path fill="white" opacity=".65" d="M0 43C253 5 400 46 631 57S847 25 1040 9V80H0Z"/>
+      <path fill="var(--base)" d="M0 38C220 9 391 65 590 61S840 22 1040 22V80H0Z"/>
+    </svg>
+  </header>
+  <main>
+    {{if !home}}<div class="tip">{{caption}}</div>{{/if}}
+    {{if home && searchHint}}<div class="search-hint"><svg class="line" viewBox="0 0 32 32"><circle cx="13" cy="13" r="9"/><path d="M20 20l8 8"/></svg>查找指令 <b>{{searchHint}}</b></div>{{/if}}
+    {{if children.length}}
+    {{if !home || layout.section || pageLabel}}<div class="ribbon"><span>{{if home}}{{layout.section}}{{else}}子菜单{{/if}}</span><i></i><em>{{if home && pageLabel}}{{pageLabel}}{{else}}INDEX{{/if}}</em></div>{{/if}}
+    <section class="tiles">
+      {{each children item}}
+      <article class="{{if home && item.number.length > 2}}wide{{/if}} {{if item.off}}off{{/if}}">
+        <div class="badge"><svg class="line"><use href="#{{item.icon}}"/></svg></div>
+        <div class="tileTitle"><b>{{item.title}}</b><small>{{if item.off}}〔未安装〕{{/if}}{{item.caption}}</small>
+          {{if !home}}<span class="subcommand">{{item.command}}</span>{{/if}}
+        </div>
+        {{if home && layout.showIds}}<span class="num">{{item.number}}</span>{{/if}}
+      </article>
+      {{/each}}
+    </section>
+    {{/if}}
+    {{if quick.length}}
+    <div class="quick qcols-{{layout.quickColumns}} {{if quick.length > 2 || layout.quickColumns === 1}}many{{/if}}"><strong><svg><use href="#shine"/></svg>快捷入口</strong>
+      {{each quick item}}<span>{{item}}</span>{{/each}}
+    </div>
+    {{/if}}
+    {{if rows.length}}
+    <section class="sheet">
+      <h2><svg><use href="#shine"/></svg>{{section}}<i></i></h2>
+      {{each rows row index}}
+      <div class="entry {{if rowMeta[index].off}}off{{/if}} {{if rowMeta[index].continued}}continued{{/if}} kind-{{rowMeta[index].kind}}">
+        {{if row[0]}}<b>{{row[0]}}</b>{{else if rowMeta[index].continued}}<b class="continued-label">{{rowMeta[index].original || '说明'}}（续）</b>{{/if}}
+        <span>{{if rowMeta[index].off}}<em class="state">未安装</em>{{/if}}{{row[1]}}</span>
+        {{if rowMeta[index].path}}<small class="row-path">{{rowMeta[index].path}}</small>{{/if}}
+        {{if rowMeta[index].command}}<small class="row-command">查看　{{rowMeta[index].command}}</small>{{/if}}
+      </div>
+      {{/each}}
+    </section>
+    {{/if}}
+    {{if related && related.length}}
+    <section class="related-links">
+      <h2><svg><use href="#shine"/></svg>相关入口<i></i></h2>
+      <div class="related-grid">
+        {{each related item}}<div class="related-link"><b>{{item.title}}</b><span>{{item.command}}</span></div>{{/each}}
+      </div>
+    </section>
+    {{/if}}
+    {{if prev || next}}
+    <nav class="related">
+      {{if prev}}<div><b>上一页</b><span>{{prev}}</span></div>{{/if}}
+      {{if next}}<div><b>下一页</b><span>{{next}}</span></div>{{/if}}
+    </nav>
+    {{/if}}
+    {{if showHome || showParent}}
+    <div class="return">{{if showParent}}上一级 <b>{{parent.command}}</b>{{/if}}{{if showHome && showParent}}<i></i>{{/if}}{{if showHome}}首页 <b>{{entry}}</b>{{/if}}</div>
+    {{/if}}
+  </main>
+  {{if footer}}<footer><i></i><svg><use href="#shine"/></svg><span>{{footer}}{{if (!layout || layout.showRole !== false) && role === 'master'}} · 主人视图{{else if (!layout || layout.showRole !== false) && role === 'admin'}} · 群管视图{{/if}}</span><svg><use href="#shine"/></svg><i></i></footer>{{/if}}
+</div>
 </body>
 </html>
