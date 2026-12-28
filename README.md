@@ -19,12 +19,12 @@ git clone https://github.com/gfriendyelin/menu-plugin.git ./plugins/menu-plugin
 ### 方式二：下载 ZIP 安装
 
 1. [下载插件 ZIP](https://github.com/gfriendyelin/menu-plugin/archive/refs/heads/main.zip) 并解压。
-2. 找到直接包含 `index.js` 的 `menu-plugin-main` 文件夹，将它改名为 `menu-plugin`。
+2. 找到直接包含 `index.js` 的文件夹。若名为 `menu-plugin-main`，将它改名为 `menu-plugin`；已是 `menu-plugin` 则无需改名。
 3. 把整个文件夹放进云崽的 `plugins` 目录。确认入口是 `plugins/menu-plugin/index.js`，中间不要多套一层文件夹。
 
 ### 重启并验证
 
-**重启云崽**，然后在聊天窗口向机器人发送 `#插件菜单`。收到图片或文字菜单即表示插件已响应。再发送 `#插件菜单搜索复读` 试试搜索。
+**重启云崽**，然后依次向机器人发送 `#插件菜单` → `#插件菜单工具` → `#插件菜单工具群聊`，各级名称之间不用加空格。默认首页和分级目录都显示双列卡片，进入具体功能后，左侧是指令，右侧是用法。图片不可用时会返回文字菜单。
 
 需要自定义时，由机器人主人私聊发送 `#锅巴登录`，进入 **插件配置 → 多级插件菜单**。建议使用支持 GSubForm 和 AutoComplete 的锅巴。若列表中没有菜单项，可发送 `#锅巴重启` 后刷新后台。
 
@@ -72,7 +72,7 @@ git -C ./plugins/menu-plugin pull --ff-only
 - `intro` 支持 `{主指令}`，发送时替换为当前主指令；留空可隐藏提示。
 - `section` 是分类卡片上方的小标题，默认“功能分类”。
 - `example` 可填写分类名称、完整路径或编号（如 `工具群聊`、`3-2`）；留空自动选择当前用户可见的目标。
-- `showExample` 控制是否显示首页示例。
+- `showExample` 控制首页和分级目录顶部的示例。首页可用 `example` 指定目标；分级目录自动选取本页入口。
 - `density` 有标准、紧凑、舒适三档；`showRole` 控制页脚是否显示主人/群管视图，不改变业务权限。
 
 ### 3. 一级分类管理

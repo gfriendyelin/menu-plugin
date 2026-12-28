@@ -2,10 +2,12 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
+  <link rel="stylesheet" href="{{_res_path}}menu/menu.css">
+  <link rel="stylesheet" href="{{_res_path}}menu/navigation.css">
   <link rel="stylesheet" href="{{_res_path}}menu/index.css">
 </head>
 <body>
-<div id="container" class="{{theme}} {{if home}}home{{else}}detail{{/if}} density-{{layout.density}} columns-{{layout.columns}} {{if !layout.showIds}}no-ids{{/if}}">
+<div id="container" class="{{theme}} {{if directory}}home{{else}}detail{{/if}} density-{{layout.density}} columns-{{layout.columns}} {{if !layout.showIds}}no-ids{{/if}}">
   <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <defs>
       <symbol id="shine" viewBox="0 0 32 32"><path d="M16 0Q17 14 32 16Q18 17 16 32Q15 18 0 16Q14 15 16 0Z"/></symbol>
@@ -32,14 +34,11 @@
       <div class="eyebrow"><svg><use href="#shine"/></svg>{{if brand}}<span>{{brand}}</span>{{/if}}{{if brand && subtitle}}<i></i>{{/if}}{{if subtitle}}<span>{{subtitle}}</span>{{/if}}</div>
       {{/if}}
       <h1 class="{{if title.length > 5}}long{{/if}}">{{title}}</h1>
-      {{if home}}
+      {{if directory}}
       {{if caption}}<p class="intro">{{caption}}</p>{{/if}}
-      {{if example}}<div class="sample"><b>{{example.command}}</b><svg class="line"><use href="#arrow"/></svg>{{example.title}}</div>{{/if}}
+      {{if directory.sample}}<div class="sample"><b>{{directory.sample.command}}</b><svg class="line"><use href="#arrow"/></svg>{{directory.sample.title}}</div>{{/if}}
       {{else}}
-      {{if crumb || pageLabel}}<div class="crumb">
-        {{if crumb}}<span class="crumb-path">{{crumb}}</span>{{/if}}
-        {{if pageLabel}}<span class="page-label">{{pageLabel}}</span>{{/if}}
-      </div>{{/if}}
+      {{if crumb || pageLabel}}<div class="crumb">{{if crumb}}<span class="crumb-path">{{crumb}}</span>{{if displayId}}　/　{{displayId}}{{/if}}{{/if}}{{if pageLabel}}{{if crumb}}　·　{{/if}}{{pageLabel}}{{/if}}</div>{{/if}}
       {{/if}}
     </div>
     <svg class="swell" viewBox="0 0 1040 79" preserveAspectRatio="none">
@@ -48,18 +47,22 @@
     </svg>
   </header>
   <main>
-    {{if !home}}<div class="tip">{{caption}}</div>{{/if}}
-    {{if home && searchHint}}<div class="search-hint"><svg class="line" viewBox="0 0 32 32"><circle cx="13" cy="13" r="9"/><path d="M20 20l8 8"/></svg>查找指令 <b>{{searchHint}}</b></div>{{/if}}
-    {{if children.length}}
-    {{if !home || layout.section || pageLabel}}<div class="ribbon"><span>{{if home}}{{layout.section}}{{else}}子菜单{{/if}}</span><i></i><em>{{if home && pageLabel}}{{pageLabel}}{{else}}INDEX{{/if}}</em></div>{{/if}}
+    {{if directory}}
+    {{if searchHint || crumb}}
+    <div class="prefixes">
+      {{if crumb}}<div><b><svg class="line"><use href="#compass"/></svg></b><span class="crumb-path">{{crumb}}</span>{{if displayId}} / {{displayId}}{{/if}}</div>{{/if}}
+      {{if directory.route && (!directory.sample || directory.route !== directory.sample.command)}}<div><b><svg class="line"><use href="#arrow"/></svg></b><span class="route">{{directory.route}}</span></div>{{/if}}
+      {{if searchHint}}<div class="search-hint"><b><svg class="line" viewBox="0 0 32 32"><circle cx="13" cy="13" r="9"/><path d="M20 20l8 8"/></svg></b><span>{{searchHint}}</span></div>{{/if}}
+    </div>
+    {{/if}}
+    {{if directory.links.length}}
+    {{if directory.section || pageLabel}}<div class="ribbon"><span>{{directory.section}}</span><i></i><em>{{pageLabel || 'INDEX'}}</em></div>{{/if}}
     <section class="tiles">
-      {{each children item}}
-      <article class="{{if home && item.number.length > 2}}wide{{/if}} {{if item.off}}off{{/if}}">
+      {{each directory.links item}}
+      <article class="{{if layout.showIds && item.number.length > 5}}deep{{else if item.number.length > 3 || (home && item.number.length > 2)}}wide{{/if}} {{if item.native}}native{{/if}} {{if item.off}}off{{/if}}">
         <div class="badge"><svg class="line"><use href="#{{item.icon}}"/></svg></div>
-        <div class="tileTitle"><b>{{item.title}}</b><small>{{if item.off}}〔未安装〕{{/if}}{{item.caption}}</small>
-          {{if !home}}<span class="subcommand">{{item.command}}</span>{{/if}}
-        </div>
-        {{if home && layout.showIds}}<span class="num">{{item.number}}</span>{{/if}}
+        <div class="tileTitle"><b>{{item.title}}</b><small class="{{if !home && !item.native}}route{{/if}}">{{if item.off}}〔未安装〕{{/if}}{{item.summary}}</small></div>
+        {{if layout.showIds && item.number}}<span class="num">{{item.number}}</span>{{/if}}
       </article>
       {{/each}}
     </section>
@@ -69,6 +72,8 @@
       {{each quick item}}<span>{{item}}</span>{{/each}}
     </div>
     {{/if}}
+    {{else}}
+    {{if caption}}<div class="tip">{{caption}}</div>{{/if}}
     {{if rows.length}}
     <section class="sheet">
       <h2><svg><use href="#shine"/></svg>{{section}}<i></i></h2>
@@ -77,21 +82,31 @@
         {{if row[0]}}<b>{{row[0]}}</b>{{else if rowMeta[index].continued}}<b class="continued-label">{{rowMeta[index].original || '说明'}}（续）</b>{{/if}}
         <span>{{if rowMeta[index].off}}<em class="state">未安装</em>{{/if}}{{row[1]}}</span>
         {{if rowMeta[index].path}}<small class="row-path">{{rowMeta[index].path}}</small>{{/if}}
-        {{if rowMeta[index].command}}<small class="row-command">查看　{{rowMeta[index].command}}</small>{{/if}}
+        {{if rowMeta[index].command}}<small class="row-command">查看：{{rowMeta[index].command}}<svg class="line"><use href="#arrow"/></svg></small>{{/if}}
       </div>
       {{/each}}
     </section>
     {{/if}}
-    {{if related && related.length}}
-    <section class="related-links">
-      <h2><svg><use href="#shine"/></svg>相关入口<i></i></h2>
-      <div class="related-grid">
-        {{each related item}}<div class="related-link"><b>{{item.title}}</b><span>{{item.command}}</span></div>{{/each}}
+    {{if children.length}}
+    <div class="ribbon"><span>子菜单</span><i></i><em>INDEX</em></div>
+    <section class="related submenus">
+      {{each children item}}
+      <div class="{{if item.off}}off{{/if}}">
+        <b>{{if item.customIcon}}<svg class="line"><use href="#{{item.customIcon}}"/></svg>{{/if}}{{if item.off}}〔未安装〕{{/if}}{{item.title}}</b>
+        <span class="jump">{{item.route}}<svg class="line"><use href="#arrow"/></svg></span>
       </div>
+      {{/each}}
+    </section>
+    {{/if}}
+    {{/if}}
+    {{if related.length}}
+    <div class="ribbon"><span>相关菜单</span><i></i><em>MORE</em></div>
+    <section class="related related-links">
+      {{each related item}}<div><b>{{item.title}}</b><span class="jump">{{item.command}}<svg class="line"><use href="#arrow"/></svg></span></div>{{/each}}
     </section>
     {{/if}}
     {{if prev || next}}
-    <nav class="related">
+    <nav class="related pager">
       {{if prev}}<div><b>上一页</b><span>{{prev}}</span></div>{{/if}}
       {{if next}}<div><b>下一页</b><span>{{next}}</span></div>{{/if}}
     </nav>

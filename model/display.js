@@ -35,7 +35,8 @@ export function visibleTree ({ config: cfg, groups }, visible) {
       if (!children.length && !rows.length) continue
       const count = rows.filter(r => !r.continued).length
       const caption = entry?.caption || [children.length && `${children.length} 个子菜单`, count && `${count} 条说明`].filter(Boolean).join(' · ')
-      result.push({ id, title, caption, aliases, off, icon: entry?.icon || icons.get(entry?.key) || 'star', children,
+      result.push({ id, title, caption, aliases, off, key: entry?.key, customIcon: entry?.icon,
+        icon: entry?.icon || icons.get(entry?.key) || 'star', children,
         rows: off ? rows.map(r => ({ ...r, off })) : rows })
     }
     return result
@@ -64,7 +65,8 @@ export function visibleTree ({ config: cfg, groups }, visible) {
     const direct = tools ? [] : rows
     if (children.length || direct.length) {
       const names = [...children.map(item => item.title), ...direct.map(r => r.desc)]
-      const caption = category.caption || (id === '4' ? '仅机器人主人可见' : names.slice(0, 3).join(' · ') + (names.length > 3 ? ' 等' : ''))
+      // 双栏卡片只摘取前两个可见名称；主人手填的简介始终完整保留。
+      const caption = category.caption || (id === '4' ? '仅机器人主人可见' : names.slice(0, 2).join(' · ') + (names.length > 2 ? '等' : ''))
       root.children.push({ ...category, aliases: categoryNames(category), caption, children, rows: direct, help: true })
     }
   }

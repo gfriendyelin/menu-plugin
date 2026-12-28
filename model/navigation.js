@@ -30,6 +30,37 @@ function viewer (e) {
   return e.isGroup && (m?.is_admin === true || m?.is_owner === true || ['admin', 'owner'].includes(m?.role) || ['admin', 'owner'].includes(e.sender?.role)) ? 'admin' : 'user'
 }
 
+// 展示指令按层级连写。去掉分隔符后必须仍指向同一页，否则用固定编号。
+// 只处理菜单自己的导航，不改其他插件指令的参数空格。
+function compactTarget (tree, cfg, id, target) {
+  const name = target.replace(/[\s/／]+/g, '')
+  const query = normalize(name)
+  if (!name || Object.keys(themes).some(t => query.startsWith(t)) ||
+      (cfg.searchEnabled && query.startsWith(normalize(cfg.searchWord)))) return id
+  return findPath(tree.root, query, tree.index)?.at(-1).id === id ? name : id
+}
+
+// 目录（包括只提供其他插件帮助入口的页面）沿用首页卡片。
+// 有实际用法说明时先排指令表，附属子页放在表后；空搜索仍为详情。
+function directoryView (current, slice, children, home, example, cfg, route) {
+  if (current.id === 'search' || (!home && !current.help && slice.rows.length)) return null
+  const links = children.map(item => ({ ...item, summary: home ? item.caption : item.route }))
+  // 外部帮助只展示它自己的指令，不能编造本菜单编号或生成代发按钮。
+  for (const row of slice.rows) links.push({
+    icon: current.icon || 'compass', title: row.desc, summary: row.cmd, number: '', off: row.off, native: true
+  })
+  const sample = home ? example : cfg.showExample && links.find(item => !item.off)
+  return {
+    links,
+    section: home ? cfg.section : children.length ? '子菜单' : '帮助入口',
+    sample: sample && {
+      title: sample.title,
+      command: sample.native ? sample.summary.split(' / ')[0] : cfg.showIds ? sample.command : sample.route
+    },
+    route: home ? example?.route : route()
+  }
+}
+
 function shortcuts ({ config: cfg, links }, tree, visible, entry) {
   const result = []
   const seen = new Set()
@@ -41,9 +72,7 @@ function shortcuts ({ config: cfg, links }, tree, visible, entry) {
       const dest = tree.index.get(ref.id)?.at(-1)
       if (!dest) continue
       const prefix = entries(cfg).find(p => normalize(item.target).startsWith(normalize(p)))
-      const query = item.target.slice(prefix?.length || 0).trim()
-      const exact = !/[\s/／]/.test(query) && findPath(tree.root, normalize(query), tree.index)?.at(-1).id === ref.id
-      cmd = entry + (exact ? query : ref.id)
+      cmd = entry + compactTarget(tree, cfg, ref.id, item.target.slice(prefix?.length || 0))
       off = dest.off
     } else {
       const help = tree.help.get(ref.uid)
@@ -83,7 +112,7 @@ export function resolveMenu (input, e, config) {
   const suffix = /第\s*(\d+)\s*页$/.exec(query)
   const bare = suffix ? query.slice(0, suffix.index).trim() : query
   const searching = cfg.searchEnabled && query.startsWith(normalize(cfg.searchWord))
-  const keyword = searching ? bare.slice(cfg.searchWord.length).trim() : ''
+  const keyword = searching ? bare.slice(cfg.searchWord.length).replace(/\s+/g, '') : ''
   const command = (target, n = 1) => entry + (target === '0' ? '' : target === 'search' ? cfg.searchWord + keyword : target) + (n > 1 ? `第${n}页` : '')
   let path, number = 1
   if (searching) {
@@ -107,7 +136,18 @@ export function resolveMenu (input, e, config) {
   const total = parts.length
   if (number < 1 || number > total) return miss()
   const slice = parts[number - 1]
-  const link = c => ({ id: c.id, icon: c.icon, title: c.title, caption: c.caption, number: c.id.padStart(2, '0'), command: command(c.id), off: !!c.off })
+  const namedRoute = (c, n = 1) => {
+    const name = index.get(c.id).slice(1).map(node => node.key || node.title).join('')
+    const target = compactTarget(tree, cfg, c.id, name)
+    if (n === 1) return entry + target
+    // 复制目录顶部的指令应回到这一页；若带页码的名字已被占用，使用固定编号。
+    const paged = target + `第${n}页`
+    return findPath(root, normalize(paged), index) ? command(c.id, n) : entry + paged
+  }
+  const link = c => ({
+    id: c.id, icon: c.icon, customIcon: c.customIcon || '', title: c.title, caption: c.caption,
+    number: c.id.padStart(2, '0'), command: command(c.id), route: namedRoute(c), off: !!c.off
+  })
   const children = slice.children.map(link)
   const parentNumber = parent && !searching ? paginate(parent, cfg).findIndex(p => p.children.includes(current)) + 1 : 1
   const parentLink = parent && { title: parent.title, command: command(parent.id, parentNumber) }
@@ -142,6 +182,8 @@ export function resolveMenu (input, e, config) {
   const { density, columns, quickColumns, showIds, section, showPage, showRole } = cfg
   const page = {
     id, title, caption: (current.off ? '〔未安装〕' : '') + caption, role, number, total,
+    directory: directoryView(current, slice, children, home, example, cfg, () => namedRoute(current, number)),
+    imgType: 'png', displayId: cfg.showIds && !home && !searching ? id.padStart(2, '0') : '',
     count: current.children.length + current.rows.filter(r => !r.continued).length, home, theme,
     brand: cfg.brand, subtitle: cfg.subtitle, footer: cfg.footer, buttonColumns: cfg.buttonColumns,
     entry, quick, related, buttons: cfg.showButtons ? buttons : [], example, showParent, showHome,
@@ -165,9 +207,13 @@ export function menuText (page) {
   if (page.home && (page.brand || page.subtitle)) lines.push([page.brand, page.subtitle].filter(Boolean).join(' · '))
   if (page.crumb) lines.push(page.crumb)
   if (page.caption) lines.push(page.caption)
-  if (page.example) lines.push(`发送 ${page.example.command} 查看「${page.example.title}」`)
+  if (page.example) lines.push(`发送 ${page.directory.sample.command} 查看「${page.example.title}」`)
   if (page.searchHint) lines.push(`搜索：${page.searchHint}`)
-  for (const child of page.children) lines.push((child.off ? '〔未安装〕' : '') + child.title + '　' + child.command + '\n  ' + child.caption)
+  const childLines = page.children.map(child => {
+    const alternate = page.layout.showIds && child.route !== child.command ? `（${child.command}）` : ''
+    return (child.off ? '〔未安装〕' : '') + child.title + '：' + child.route + alternate + '\n  ' + child.caption
+  })
+  if (page.directory) lines.push(...childLines)
   for (const [i, [cmd, description]] of page.rows.entries()) {
     const meta = page.rowMeta[i]
     const title = meta.continued ? (meta.original || '说明') + '（续）' : cmd
@@ -175,6 +221,7 @@ export function menuText (page) {
     lines.push((meta.off ? '〔未安装〕' : '') + (title ? title + '\n  ' : '') + description)
     if (meta.command) lines.push('查看　' + meta.command)
   }
+  if (!page.directory) lines.push(...childLines)
   if (page.quick.length) lines.push('快捷入口　' + page.quick.join('　'))
   for (const r of page.related) lines.push(`相关菜单　${r.title} · ${r.command}`)
   if (page.prev) lines.push('上一页　' + page.prev)
