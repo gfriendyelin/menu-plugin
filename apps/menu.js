@@ -21,7 +21,7 @@ export class MenuPlugin extends plugin {
       const page = key => resolveMenu(key, {}).page
       const home = page('')
       if (!home) return []
-      return [home, page('希格雯'), page('可莉'), ...home.children.slice(0, 4).map(item => page(item.id))]
+      return [home, ...home.children.slice(0, 4).map(item => page(item.id)), page('希格雯'), page('可莉')]
     })
   }
 

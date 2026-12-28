@@ -32,7 +32,7 @@ async function panel (t, old) {
 test('插件菜单：锅巴图片参数与实际默认值、选项类型及范围一致', async t => {
   const { configInfo } = await panel(t)
   assert.deepEqual(imageDefaults, {
-    imageMode: 'smart', imageWidth: 1560, imageCompress: true, imageMemory: true, imageDisk: true,
+    imageMode: 'lossless', imageWidth: 1560, imageMemory: true, imageDisk: true,
     imagePreload: true, imageMerge: true, imageMemoryMB: 32, imageDiskMB: 100, imageAutoClean: true
   })
   assert.deepEqual(images(configInfo.getConfigData()), imageDefaults)
@@ -43,10 +43,25 @@ test('插件菜单：锅巴图片参数与实际默认值、选项类型及范�
     assert.equal(field(key).defaultValue, value)
     if (typeof value === 'boolean') assert.equal(field(key).component, 'Switch')
   }
-  assert.deepEqual(field('imageMode').componentProps.options.map(o => o.value), ['smart', 'lossless', 'fast'])
+  assert.deepEqual(field('imageMode').componentProps.options.map(o => o.value), ['lossless', 'fast'])
+  assert.equal(field('imageCompress'), undefined)
   assert.deepEqual(field('imageWidth').componentProps.options.map(o => o.value), [1040, 1300, 1560])
   assert.deepEqual(field('imageMemoryMB').componentProps, { min: 1, max: 256, precision: 0 })
   assert.deepEqual(field('imageDiskMB').componentProps, { min: 1, max: 2048, precision: 0 })
+})
+
+test('插件菜单：旧版智能高清和关闭压缩均保留原图，明确选择 JPEG 的配置不变', async t => {
+  for (const patch of [{ imageMode: 'smart', imageCompress: true }, { imageMode: 'fast', imageCompress: false }]) {
+    const old = { ...defaults, ...patch }
+    const { configInfo, text, save } = await panel(t, old)
+    assert.equal(configInfo.getConfigData().imageMode, 'lossless')
+    assert.equal(text(), JSON.stringify(old))
+    assert.equal(save({ imageMode: 'fast' }), true)
+    assert.equal(configInfo.getConfigData().imageMode, 'fast')
+    assert.equal('imageCompress' in JSON.parse(text()), false)
+  }
+  assert.equal(prepareConfig({ ...defaults, imageMode: 'fast', imageCompress: true }).config.imageMode, 'fast')
+  assert.throws(() => prepareConfig({ ...defaults, imageCompress: 'false' }), /开关/)
 })
 
 test('插件菜单：旧版 JSON 只读补默认值，锅巴部分保存、热更新、恢复与撤销', async t => {
@@ -59,7 +74,7 @@ test('插件菜单：旧版 JSON 只读补默认值，锅巴部分保存、热�
   assert.equal(text(), JSON.stringify(old))
   const generation = store.generation
   const changes = {
-    imageMode: 'fast', imageWidth: 1300, imageCompress: false, imageMemory: false, imageDisk: false,
+    imageMode: 'fast', imageWidth: 1300, imageMemory: false, imageDisk: false,
     imagePreload: false, imageMerge: false, imageMemoryMB: 256, imageDiskMB: 2048, imageAutoClean: false
   }
   assert.equal(save({ ...changes, imageWidth: '1300', imageDiskMB: '2048', revision: '6' }), true)
