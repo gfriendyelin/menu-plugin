@@ -16,15 +16,6 @@ export class MenuPlugin extends plugin {
     })
   }
 
-  init () {
-    images.preload(() => activeState().config, () => {
-      const page = key => resolveMenu(key, {}).page
-      const home = page('')
-      if (!home) return []
-      return [home, ...home.children.slice(0, 4).map(item => page(item.id)), page('希格雯'), page('可莉')]
-    })
-  }
-
   async showMenu (e = this.e) {
     const match = activeRule().exec(String(e?.msg || ''))
     if (!match) return false

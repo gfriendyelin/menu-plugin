@@ -33,7 +33,7 @@ test('插件菜单：锅巴图片参数与实际默认值、选项类型及范�
   const { configInfo } = await panel(t)
   assert.deepEqual(imageDefaults, {
     imageMode: 'lossless', imageWidth: 1560, imageMemory: true, imageDisk: true,
-    imagePreload: true, imageMerge: true, imageMemoryMB: 32, imageDiskMB: 100, imageAutoClean: true
+    imageMerge: true, imageMemoryMB: 32, imageDiskMB: 200
   })
   assert.deepEqual(images(configInfo.getConfigData()), imageDefaults)
   const fields = configInfo.schemas.filter(s => s.field?.startsWith('image'))
@@ -65,7 +65,7 @@ test('插件菜单：旧版智能高清和关闭压缩均保留原图，明确�
 })
 
 test('插件菜单：旧版 JSON 只读补默认值，锅巴部分保存、热更新、恢复与撤销', async t => {
-  const old = { ...defaults, version: 2, revision: 6, title: '自定义菜单', showButtons: false }
+  const old = { ...defaults, version: 2, revision: 6, title: '自定义菜单', showButtons: false, imagePreload: true, imageAutoClean: true }
   for (const key of Object.keys(imageDefaults)) delete old[key]
   const { store, configInfo, save, text } = await panel(t, old)
   const before = store.activeState().config
@@ -75,7 +75,7 @@ test('插件菜单：旧版 JSON 只读补默认值，锅巴部分保存、热�
   const generation = store.generation
   const changes = {
     imageMode: 'fast', imageWidth: 1300, imageMemory: false, imageDisk: false,
-    imagePreload: false, imageMerge: false, imageMemoryMB: 256, imageDiskMB: 2048, imageAutoClean: false
+    imageMerge: false, imageMemoryMB: 256, imageDiskMB: 2048
   }
   assert.equal(save({ ...changes, imageWidth: '1300', imageDiskMB: '2048', revision: '6' }), true)
   assert.equal(store.generation, generation + 1)
