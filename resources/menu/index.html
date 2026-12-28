@@ -5,6 +5,9 @@
   <link rel="stylesheet" href="{{_res_path}}menu/menu.css">
   <link rel="stylesheet" href="{{_res_path}}menu/navigation.css">
   <link rel="stylesheet" href="{{_res_path}}menu/index.css">
+  {{if imageWidth === 1040 || imageWidth === 1300}}
+  <style>@media (max-resolution: 1.49dppx) { #container { zoom: {{imageWidth / 1040}} } }</style>
+  {{/if}}
 </head>
 <body>
 <div id="container" class="{{theme}} {{if directory}}home{{else}}detail{{/if}} density-{{layout.density}} columns-{{layout.columns}} {{if !layout.showIds}}no-ids{{/if}}">

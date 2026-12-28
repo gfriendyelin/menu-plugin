@@ -3,6 +3,9 @@
   "version": "2.1.0",
   "type": "module",
   "description": "支持锅巴配置的多级手机帮助菜单",
+  "optionalDependencies": {
+    "sharp": "^0.34.4"
+  },
   "scripts": {
     "test": "node --test test/*.test.js"
   }

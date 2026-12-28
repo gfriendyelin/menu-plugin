@@ -1,5 +1,9 @@
 import plugin from '../../../lib/plugins/plugin.js'
 import { activeRule, resolveMenu, menuText } from '../model/navigation.js'
+import { activeState } from '../model/config.js'
+import { createMenuImages, imageMessage, sentOK } from '../model/menuImages.js'
+
+const images = createMenuImages('menu-plugin', 'menu/index')
 
 export class MenuPlugin extends plugin {
   constructor () {
@@ -9,6 +13,15 @@ export class MenuPlugin extends plugin {
       event: 'message',
       priority: 35,
       rule: [{ get reg () { return activeRule() }, fnc: 'showMenu' }]
+    })
+  }
+
+  init () {
+    images.preload(() => activeState().config, () => {
+      const page = key => resolveMenu(key, {}).page
+      const home = page('')
+      if (!home) return []
+      return [home, page('希格雯'), page('可莉'), ...home.children.slice(0, 4).map(item => page(item.id))]
     })
   }
 
@@ -27,8 +40,8 @@ export class MenuPlugin extends plugin {
 
     let image
     try {
-      const render = this.renderImg?.bind(this) || e.runtime?.render?.bind(e.runtime)
-      if (render) image = await render('menu-plugin', 'menu/index', page, { retType: 'base64', scale: 1 })
+      const render = e.runtime?.render?.bind(e.runtime) || this.renderImg?.bind(this)
+      image = await images.get(page, activeState().config, render)
     } catch (error) {
       globalThis.logger?.warn?.('[多级插件菜单] 图片渲染失败，改用文字菜单，' + error.message)
     }
@@ -38,8 +51,8 @@ export class MenuPlugin extends plugin {
         for (let i = 0; i < page.buttons.length; i += page.buttonColumns) rows.push(page.buttons.slice(i, i + page.buttonColumns))
         const buttons = segment.button(...rows)
         if (buttons) {
-          const sent = await e.reply([image || menuText(page), buttons])
-          if (sent !== false && sent != null) return sent
+          const sent = await e.reply([image ? imageMessage(image) : menuText(page), buttons])
+          if (sentOK(sent)) return sent
         }
       } catch (error) {
         globalThis.logger?.warn?.('[多级插件菜单] 导航按钮不可用，' + error.name)
@@ -47,9 +60,9 @@ export class MenuPlugin extends plugin {
     }
     if (image) {
       try {
-        const sent = await e.reply(image)
+        const sent = await e.reply(imageMessage(image))
         // 云崽捕获上游发送异常时，可能只记日志并返回空值。
-        if (sent !== false && sent != null) return sent
+        if (sentOK(sent)) return sent
       } catch (error) {
         globalThis.logger?.warn?.('[多级插件菜单] 图片发送失败，改用文字菜单，' + error.name)
       }

@@ -1,4 +1,5 @@
 import { access, categories, defaults, icons, originalHelp, themes } from './menuTree.js'
+import { imageSettings } from './imageSettings.js'
 import { normalize, splitWords, entries, categoryNames, assignAddresses, cascadeEdits, bindLinks } from './paths.js'
 
 function aliases (value, label) {
@@ -203,8 +204,10 @@ function checkEntries (cfg, names) {
 }
 
 function settings (data) {
-  const cfg = {}
-  for (const [key, value] of Object.entries(defaults)) if (typeof value === 'boolean') cfg[key] = flag(data[key], value, key)
+  const cfg = imageSettings(data)
+  for (const [key, value] of Object.entries(defaults)) {
+    if (typeof value === 'boolean' && !Object.hasOwn(cfg, key)) cfg[key] = flag(data[key], value, key)
+  }
   for (const [key, label, max] of [
     ['primary', '主指令', 17], ['triggers', '额外触发词', 120], ['title', '首页标题', 12],
     ['brand', '页眉标识', 12], ['subtitle', '副标题', 12], ['intro', '首页提示', 60], ['footer', '页脚署名', 36],

@@ -1,5 +1,6 @@
 import { access, categories, defaults, icons } from './model/menuTree.js'
 import { activeState, formData, saveConfig } from './model/config.js'
+import { imageSchemas } from './model/imageSettings.js'
 
 const divider = label => ({ component: 'Divider', label })
 const input = (field, label, maxLength, placeholder, required = false, bottomHelpMessage = '', defaultValue) => {
@@ -194,7 +195,7 @@ function schemas () {
     input('searchWord', '搜索触发词', 6, '例如：查找', true,
       '填写 2～6 个汉字或英文字母。默认发送 #插件菜单搜索复读，搜索内容最多 24 字。', '搜索'),
 
-    divider('导航与分页'),
+    divider('导航与分页 · 图片性能'),
     toggle('showButtons', '发送导航按钮', '关闭按钮不影响图片、文字和手动输入。按钮需要适配器支持。'),
     number('buttonColumns', '每行按钮数', 1, 4, 3, '每行 1～4 个。平台不支持时自动改发普通消息。'),
     number('columns', '菜单卡片列数', 1, 2, 2, '每行 1 或 2 列，手机屏幕建议 2 列。'),
@@ -205,6 +206,7 @@ function schemas () {
     toggle('showHome', '显示返回首页', '子页显示返回首页入口。', true),
     number('homeSize', '首页每页条数', 4, 12, 8, '首页每页显示 4～12 项；关闭分页时最多显示 24 项，长说明仍按长度保护。'),
     number('pageSize', '每页条数', 4, 8, 8, '子页每页显示 4～8 项；关闭分页时仍以安全上限截断单页。'),
+    ...imageSchemas(),
 
     divider('插件状态联动'),
     select('statusMode', '目录状态显示', { off: '关闭', mark: '标记未安装', hide: '隐藏未安装' }, 'off',

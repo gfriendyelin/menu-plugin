@@ -1,3 +1,5 @@
+import { imageDefaults } from './imageSettings.js'
+
 // 顶级编号与已有快捷指令保持一致。工具的 3-1 留给插件自带的帮助。
 export const categories = [
   { id: '1', key: '原神', title: '原神与攻略图鉴', icon: 'flower' },
@@ -32,6 +34,7 @@ export const defaults = {
   searchEnabled: true, searchWord: '搜索', showSearchHint: true,
   paginate: true, homeSize: 8, pageSize: 8, showButtons: true, buttonColumns: 3,
   showPage: true, showParent: true, showHome: true,
+  ...imageDefaults,
   categories,
   quick: [
     { type: 'help', target: '原神插件', label: '', order: 10, enabled: true, scope: 'all' },
